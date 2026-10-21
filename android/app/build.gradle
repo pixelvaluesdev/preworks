@@ -88,7 +88,7 @@ android {
         applicationId "com.preworksindia.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-       versionCode 3
+       versionCode 6
 versionName "1.1.1"
     }
     signingConfigs {
@@ -122,6 +122,7 @@ versionName "1.1.1"
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
+    implementation("androidx.activity:activity:1.9.3")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
