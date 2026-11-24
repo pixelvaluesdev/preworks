@@ -51,7 +51,6 @@ const NotificationScreen = () => {
         const res = await ApiManager.getNotifications(userId, token);
 
         if (res?.data?.status === 'success') {
-          console.log('Notifica', res.data.data);
           dispatch(setNotifications(res.data.data || []));
         }
       } catch (error) {

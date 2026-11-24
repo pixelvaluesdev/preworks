@@ -8,7 +8,6 @@ const SplashScreen = () => {
 
   const token = useAppSelector(state => state.auth.userToken);
   const user = useAppSelector(state => state.auth.user);
-  console.log('USer Object', user);
   const userType = useAppSelector(state => state.auth.userType);
 
   const isRehydrated = useAppSelector(state => state._persist?.rehydrated);

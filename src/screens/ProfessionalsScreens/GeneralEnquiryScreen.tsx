@@ -10,6 +10,7 @@ import {
   Alert,
   PermissionsAndroid,
   Platform,
+  Linking,
 } from 'react-native';
 
 import ScreenHeader from '../../components/ScreenHeader';
@@ -86,16 +87,24 @@ const GeneralEnquiryScreen = () => {
       return;
     }
 
+    const phoneNumber = String(phone).replace(/[^\d+]/g, '');
+    if (!phoneNumber) {
+      Alert.alert('Phone number not available');
+      return;
+    }
+
     try {
-      if (Platform.OS === 'android') {
+      if (Platform.OS === 'ios') {
+        await Linking.openURL(`tel:${phoneNumber}`);
+      } else {
         const hasPermission = await requestCallPermission();
         if (!hasPermission) {
           Alert.alert('Permission Denied');
           return;
         }
-      }
 
-      RNImmediatePhoneCall.immediatePhoneCall(String(phone));
+        RNImmediatePhoneCall.immediatePhoneCall(phoneNumber);
+      }
 
       triggerHaptic('impactHeavy');
     } catch (error) {

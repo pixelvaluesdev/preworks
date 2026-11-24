@@ -24,7 +24,6 @@ const ShortProfileScreen = () => {
   const dispatch = useDispatch();
 
   const user = useAppSelector(state => state.auth.user);
-  console.log(user);
   const token = useAppSelector(state => state.auth.userToken);
   const userType = useAppSelector(state => state.auth.userType);
   const isCustomer = userType === 'customer';
@@ -95,7 +94,6 @@ const ShortProfileScreen = () => {
             navigation.replace('ProfTabNav');
           }
         } catch (navigationError) {
-          console.log('Short profile navigation error:', navigationError);
           setPopupMessage(
             'Profile saved, but we could not open the next screen.',
           );

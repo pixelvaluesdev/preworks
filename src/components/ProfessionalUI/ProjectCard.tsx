@@ -1,21 +1,30 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import Colors from '../../constants/colors';
 import { FONT } from '../../theme/fonts';
 import { WIDTH } from '../../utils/responsive';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useStateForPath } from '@react-navigation/native';
 import Location from '../../assets/svgs/LocationIcon.svg';
 import { triggerHaptic } from '../../utils/hapticks';
 import { useAppSelector } from '../../redux/hooks';
 import ApiManager from '../../apis/ApiManager';
 
-const ProjectCard = ({ title, location, image, selectedTab, item, time }) => {
+const ProjectCard = ({
+  title,
+  location,
+  image,
+  selectedTab,
+  item,
+  time,
+  planLength,
+}) => {
   const user = useAppSelector(state => state.auth.user);
 
   const userId = user?._id;
   const token = useAppSelector(state => state.auth.userToken);
   const [imgError, setImgError] = React.useState(false);
   const [profile, setProfile] = React.useState<any>(null);
+
   const [isNavigating, setIsNavigating] = React.useState(false);
 
   const navigation = useNavigation();
@@ -52,7 +61,6 @@ const ProjectCard = ({ title, location, image, selectedTab, item, time }) => {
     const projectId = item?._id;
 
     if (!projectId) {
-      console.log('Project card navigation skipped: missing project ID');
       return;
     }
 
@@ -61,9 +69,11 @@ const ProjectCard = ({ title, location, image, selectedTab, item, time }) => {
     try {
       const currentProfile = profile || (await fetchProfile());
 
-      if (!currentProfile?.user?.isSubscribed) {
-        navigation.navigate('Subscription');
-        return;
+      if (planLength !== 0) {
+        if (!currentProfile?.user?.isSubscribed) {
+          navigation.navigate('Subscription');
+          return;
+        }
       }
 
       if (selectedTab === 'project') {

@@ -31,7 +31,6 @@ export const InternetProvider = ({ children }: { children: ReactNode }) => {
       .catch(() => setIsConnected(true));
 
     const unsubscribe = NetInfo.addEventListener(state => {
-      console.log('NET STATUS:', state);
       updateNetworkState(state);
     });
 

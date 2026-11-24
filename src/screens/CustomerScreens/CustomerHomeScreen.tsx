@@ -8,6 +8,9 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
+  Modal,
+  TextInput,
+  ActivityIndicator,
 } from 'react-native';
 import { FONTSIZE, HEIGHT, WIDTH } from '../../utils/responsive';
 import { FONT } from '../../theme/fonts';
@@ -24,10 +27,12 @@ import { useDispatch, useSelector } from 'react-redux';
 import HelpIcon from '../../assets/svgs/HelpUs.svg';
 import { useBackExit } from '../../hooks/useBackExit';
 import LocationIcon from '../../assets/svgs/LocationIcon.svg';
+import DownArrow from '../../assets/svgs/downArrow.svg';
 import { triggerHaptic } from '../../utils/hapticks';
 import useCheckLogin from '../../hooks/useCheckLogin';
 import LoadingImage from '../../components/LoadingImage';
 import { setNotifications } from '../../redux/slices/notificationSlice';
+import { useCitySearch } from '../../hooks/useCitySearch';
 
 const CustomerHomeScreen = () => {
   useCheckLogin();
@@ -40,7 +45,15 @@ const CustomerHomeScreen = () => {
   const [banners, setBanners] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
 
-  const [professionals, setProfessionals] = useState([]);
+  const [professionals, setProfessionals] = useState<any[]>([]);
+  const [selectedCity, setSelectedCity] = useState('All Cities');
+  const [cityPickerVisible, setCityPickerVisible] = useState(false);
+  const [citySearch, setCitySearch] = useState('');
+  const {
+    cities: searchedCities,
+    loading: citySearchLoading,
+    error: citySearchError,
+  } = useCitySearch(citySearch);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const flatListRef = useRef(null);
@@ -95,13 +108,35 @@ const CustomerHomeScreen = () => {
       const response = await ApiManager.getProfessionals('all', token);
 
       if (response?.data?.status === 'success') {
-        setProfessionals(response?.data?.data);
-        console.log('Professionals fetched:', response.data.data);
+        const professionalData = Array.isArray(response.data.data)
+          ? response.data.data
+          : [];
+        setProfessionals(professionalData);
+        console.log('Professionals fetched:', professionalData);
       }
     } catch (error) {
       console.log('Error fetching professionals:', error);
     }
   }, [token]);
+
+  const openCityPicker = () => {
+    setCitySearch('');
+    setCityPickerVisible(true);
+  };
+  const closeCityPicker = () => {
+    setCityPickerVisible(false);
+    setCitySearch('');
+  };
+
+  const filteredProfessionals =
+    selectedCity === 'All Cities'
+      ? professionals
+      : professionals.filter(
+          professional =>
+            typeof professional?.city === 'string' &&
+            professional.city.trim().toLowerCase() ===
+              selectedCity.toLowerCase(),
+        );
 
   useFocusEffect(
     useCallback(() => {
@@ -171,45 +206,46 @@ const CustomerHomeScreen = () => {
       });
 
       setCurrentIndex(nextIndex);
-    }, 8000); // change time here (3 sec)
+    }, 8000);
 
     return () => clearInterval(interval);
   }, [currentIndex, banners]);
 
   return (
     <View style={{ flex: 1 }}>
-      {/* Search Bar */}
-      <SearchHeader
-        value={search}
-        onChangeText={setSearch}
-        editable={false}
-        onPress={() => {
-          navigation.navigate('ProfessionalList', {
-            search: search,
-          });
-        }}
-        containerStyle={styles.searchHeader}
-        onProfilePress={() =>
-          navigation.navigate('ProfileScreen', {
-            userId: user?._id,
-          })
-        }
-        placeholder="What are you looking for ?"
-      />
+      <View>
+        {/* Search Bar */}
+        <SearchHeader
+          value={search}
+          onChangeText={setSearch}
+          editable={false}
+          onPress={() => {
+            navigation.navigate('ProfessionalList', {
+              search: search,
+            });
+          }}
+          containerStyle={styles.searchHeader}
+          onProfilePress={() =>
+            navigation.navigate('ProfileScreen', {
+              userId: user?._id,
+            })
+          }
+          placeholder="What are you looking for ?"
+        />
 
-      <TouchableOpacity
-        style={styles.helpButtonFixed}
-        onPress={() => {
-          triggerHaptic('impactHeavy');
-          setHelpPopupVisible(true);
-        }}
-      >
-        <View style={styles.helpIconCircle}>
-          <HelpIcon />
-        </View>
-        <Text style={styles.helpText}>Need help?</Text>
-      </TouchableOpacity>
-
+        <TouchableOpacity
+          style={styles.helpButtonFixed}
+          onPress={() => {
+            triggerHaptic('impactHeavy');
+            setHelpPopupVisible(true);
+          }}
+        >
+          <View style={styles.helpIconCircle}>
+            <HelpIcon />
+          </View>
+          <Text style={styles.helpText}>Need help?</Text>
+        </TouchableOpacity>
+      </View>
       <ScrollView
         style={styles.container}
         showsVerticalScrollIndicator={false}
@@ -220,7 +256,6 @@ const CustomerHomeScreen = () => {
             onRefresh={handleRefresh}
             colors={[Colors.primary]}
             tintColor={Colors.primary}
-            //title="Refreshing professionals..."
             titleColor={Colors.primary}
             progressViewOffset={HEIGHT(16)}
           />
@@ -284,19 +319,33 @@ const CustomerHomeScreen = () => {
         <View style={styles.section}>
           <View style={styles.rowBetween}>
             <Text style={styles.sectionTitle}>All Professionals</Text>
-            <TouchableOpacity
-              onPress={() =>
-                navigation.navigate('ProfessionalList', {
-                  type: 'all',
-                })
-              }
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
             >
-              <Text style={styles.seeAll}>See All</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.cityPicker}
+                onPress={openCityPicker}
+                activeOpacity={0.75}
+              >
+                <LocationIcon width={15} height={15} />
+                <Text style={styles.cityPickerText}>{selectedCity}</Text>
+                <DownArrow width={12} height={12} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() =>
+                  navigation.navigate('ProfessionalList', {
+                    type: 'all',
+                    city: selectedCity,
+                  })
+                }
+              >
+                <Text style={styles.seeAll}>See All</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           <FlatList
-            data={professionals?.slice(0, 5) || []}
+            data={filteredProfessionals.slice(0, 5)}
             horizontal
             showsHorizontalScrollIndicator={false}
             keyExtractor={(item, index) =>
@@ -325,18 +374,6 @@ const CustomerHomeScreen = () => {
                     });
                   }}
                 >
-                  {/* <LoadingImage
-                    source={
-                      hasValidImage
-                        ? {
-                            uri: `${IMG_URL}${item.image}`,
-                            cache: 'force-cache',
-                          }
-                        : require('../../assets/pngs/Placeholder.png')
-                    }
-                    style={styles.proImage}
-                  /> */}
-
                   <LoadingImage
                     source={
                       hasValidImage
@@ -373,6 +410,20 @@ const CustomerHomeScreen = () => {
                 </TouchableOpacity>
               );
             }}
+            ListEmptyComponent={
+              selectedCity !== 'All Cities' ? (
+                <Image
+                  source={require('../../assets/4.png')}
+                  style={{
+                    width: WIDTH(92),
+                    height: HEIGHT(25),
+                    marginTop: HEIGHT(2),
+                    borderRadius: 10,
+                  }}
+                  // resizeMode="contain"
+                />
+              ) : null
+            }
           />
         </View>
 
@@ -408,6 +459,110 @@ const CustomerHomeScreen = () => {
           ]}
         />
       </ScrollView>
+
+      <Modal
+        visible={cityPickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={closeCityPicker}
+      >
+        <View style={styles.cityModalOverlay}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={closeCityPicker}
+          />
+          <View style={styles.cityModal}>
+            <Text style={styles.cityModalTitle}>Select City</Text>
+            <TextInput
+              style={styles.citySearchInput}
+              value={citySearch}
+              onChangeText={setCitySearch}
+              placeholder="Search cities"
+              placeholderTextColor="#888"
+              autoCapitalize="words"
+              autoCorrect={false}
+              returnKeyType="search"
+            />
+            {citySearchLoading && (
+              <ActivityIndicator
+                style={styles.citySearchIndicator}
+                size="small"
+                color={Colors.primary}
+              />
+            )}
+            {!!citySearchError && (
+              <Text style={styles.citySearchMessage}>{citySearchError}</Text>
+            )}
+            <ScrollView
+              style={styles.cityOptions}
+              showsVerticalScrollIndicator={false}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.cityOption,
+                  selectedCity === 'All Cities' && styles.selectedCityOption,
+                ]}
+                onPress={() => {
+                  setSelectedCity('All Cities');
+                  closeCityPicker();
+                }}
+              >
+                <Text
+                  style={[
+                    styles.cityOptionText,
+                    selectedCity === 'All Cities' &&
+                      styles.selectedCityOptionText,
+                  ]}
+                >
+                  All Cities
+                </Text>
+              </TouchableOpacity>
+              {citySearch.trim().length >= 2 &&
+                !citySearchLoading &&
+                !citySearchError &&
+                searchedCities.length === 0 && (
+                  <>
+                    <Text style={styles.citySearchMessage}>Data not found</Text>
+                    <TouchableOpacity
+                      style={styles.cityOption}
+                      onPress={() => {
+                        setSelectedCity(citySearch.trim());
+                        closeCityPicker();
+                      }}
+                    >
+                      <Text style={styles.cityOptionText}>
+                        Use "{citySearch.trim()}"
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              {searchedCities.map(city => (
+                <TouchableOpacity
+                  key={city}
+                  style={[
+                    styles.cityOption,
+                    city === selectedCity && styles.selectedCityOption,
+                  ]}
+                  onPress={() => {
+                    setSelectedCity(city);
+                    closeCityPicker();
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.cityOptionText,
+                      city === selectedCity && styles.selectedCityOptionText,
+                    ]}
+                  >
+                    {city}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -470,7 +625,7 @@ const styles = StyleSheet.create({
 
   section: {
     marginTop: 20,
-    paddingHorizontal: 20,
+    paddingHorizontal: WIDTH(4),
   },
 
   sectionTitle: {
@@ -496,6 +651,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
 
   seeAll: {
@@ -541,6 +697,90 @@ const styles = StyleSheet.create({
   proLocation: {
     fontSize: 12,
     fontFamily: FONT.POPPINS_REGULAR,
+  },
+  cityPicker: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: '#B9DEC7',
+    backgroundColor: '#F2FAF4',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  cityPickerText: {
+    color: '#222',
+    fontFamily: FONT.POPPINS_MEDIUM,
+    fontSize: 12,
+  },
+  cityModalOverlay: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+  },
+  cityModal: {
+    width: '84%',
+    maxHeight: '70%',
+    borderRadius: 16,
+    padding: 18,
+    backgroundColor: '#FFFFFF',
+    elevation: 8,
+  },
+  cityModalTitle: {
+    marginBottom: 10,
+    color: '#222',
+    fontSize: 17,
+    fontFamily: FONT.POPPINS_SEMIBOLD,
+  },
+  citySearchInput: {
+    height: 44,
+    marginBottom: 10,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: '#DDDDDD',
+    borderRadius: 8,
+    color: '#333',
+    fontFamily: FONT.POPPINS_REGULAR,
+  },
+  citySearchIndicator: {
+    marginBottom: 10,
+  },
+  citySearchMessage: {
+    paddingVertical: 8,
+    color: '#777',
+    fontSize: 13,
+    fontFamily: FONT.POPPINS_REGULAR,
+  },
+  cityResultsMessage: {
+    paddingHorizontal: WIDTH(4),
+    paddingVertical: 16,
+    color: '#777',
+    fontSize: 13,
+    fontFamily: FONT.POPPINS_REGULAR,
+  },
+  cityOptions: {
+    flexGrow: 0,
+  },
+  cityOption: {
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEEEEE',
+  },
+  selectedCityOption: {
+    backgroundColor: '#F2FAF4',
+  },
+  cityOptionText: {
+    color: '#333',
+    fontSize: 14,
+    fontFamily: FONT.POPPINS_REGULAR,
+  },
+  selectedCityOptionText: {
+    color: Colors.primary,
+    fontFamily: FONT.POPPINS_SEMIBOLD,
   },
 
   addButton: {

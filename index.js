@@ -15,8 +15,6 @@ import {
 
 //  BACKGROUND Notification HANDLER
 messaging().setBackgroundMessageHandler(async remoteMessage => {
-  console.log('Background Notification:', remoteMessage);
-
   // Notification payloads are displayed by the OS. Only create a local
   // notification for data-only messages to avoid showing duplicates.
   const data = remoteMessage?.data;
@@ -28,7 +26,6 @@ messaging().setBackgroundMessageHandler(async remoteMessage => {
 
 notifee.onBackgroundEvent(async ({ type, detail }) => {
   if (type === EventType.PRESS) {
-    console.log('Background press');
   }
 });
 

@@ -58,11 +58,7 @@ const LoginScreen = () => {
         userType: userType,
       };
 
-      console.log(body, 'In proffessional ligu');
-
       const response = await ApiManager.phoneSignin(body);
-
-      console.log(response);
 
       if (response.data.status === 'success') {
         showSnackbar(response.data.message, 'success');

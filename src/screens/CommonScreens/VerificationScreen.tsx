@@ -43,7 +43,6 @@ const VerificationScreen = () => {
   const navigation = useNavigation();
   const dispatch = useDispatch();
   const userType = useSelector((state: any) => state.auth.userType);
-  console.log(userType, 'user type from selector');
 
   const handleVerifyOtp = async () => {
     try {

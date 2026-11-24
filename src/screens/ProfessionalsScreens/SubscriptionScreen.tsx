@@ -283,7 +283,7 @@ const SubscriptionScreen = () => {
     <ScreenWrapper style={styles.container}>
       {/* HEADER */}
 
-      <ScreenHeader title={'Subsciption'} showBack />
+      <ScreenHeader title={'SUBSCRIPTIONS'} showBack onBackPress={undefined} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}

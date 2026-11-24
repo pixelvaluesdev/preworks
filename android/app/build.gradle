@@ -88,8 +88,8 @@ android {
         applicationId "com.preworksindia.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-       versionCode 6
-versionName "1.1.1"
+        versionCode 9
+        versionName "1.1.2"
     }
     signingConfigs {
         debug {

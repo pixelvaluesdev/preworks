@@ -52,13 +52,11 @@ const SettingsScreen = () => {
   const lName = useAppSelector(state => state.auth.user?.lastName);
 
   const userType = useAppSelector(state => state.auth.userType);
-  console.log('userType:', userType);
   const isCustomer = userType === 'customer';
 
   const user = useAppSelector(state => state.auth.user);
   const token = useAppSelector(state => state.auth.userToken);
   const userId = user?._id;
-  console.log('User ID:', userId);
 
   const handleDeleteRequest = async () => {
     try {
@@ -81,8 +79,6 @@ const SettingsScreen = () => {
         );
       }
     } catch (error: any) {
-      console.log('Delete request error:', error);
-
       showSnackbar(
         error?.response?.data?.message || 'Something went wrong.',
         'error',

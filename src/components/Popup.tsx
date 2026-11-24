@@ -39,16 +39,6 @@ const Popup = ({
   const pickerInFlight = useRef(false);
   const navigation = useNavigation();
 
-  console.log(
-    {
-      projectId,
-      userId,
-      customerId,
-      projectName,
-    },
-    'pOPUP pROPRS',
-  );
-
   const removeFile = index => {
     setQuotationFiles(prev => prev.filter((_, i) => i !== index));
   };
@@ -92,36 +82,9 @@ const Popup = ({
         });
       });
 
-      console.log('[Quotation Submit] Request:', {
-        projectId,
-        userId,
-        customerId,
-        projectName,
-        type: showQuotation ? 'quotation' : 'enquiry',
-        messageLength: message.length,
-        files: quotationFiles.map(file => ({
-          name: file.name || 'file.jpg',
-          type: file.type || 'image/jpeg',
-          hasUri: !!file.uri,
-        })),
-      });
-
       const res = await ApiManager.projectEnquiry(formData, token);
 
-      console.log('[Quotation Submit] Response:', {
-        status: res?.status,
-        data: res?.data,
-        dataJson: JSON.stringify(res?.data),
-      });
-
       if (res?.data?.status === 'success') {
-        console.log('[Quotation Submit] API succeeded. Sending notification.');
-        console.log('Notification Payload:', {
-          userId: customerId,
-          professionalId: userId,
-          notificationType: 'QUOTATION_SUBMITTED',
-          projectName,
-        });
         await sendNotification({
           userId: customerId,
           professionalId: userId,
@@ -129,7 +92,6 @@ const Popup = ({
           projectName,
           token,
         });
-        console.log('[Quotation Submit] Notification sent.');
         const selectedType = showQuotation ? 'quotation' : 'enquiry';
 
         setMessage('');
@@ -207,7 +169,6 @@ const Popup = ({
       );
     } catch (error) {
       pickerInFlight.current = false;
-      console.log('Unable to open quotation image picker:', error);
     }
   };
 
