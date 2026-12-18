@@ -26,6 +26,19 @@ import { IMG_URL } from '../../../apis/ApiManager';
 import ApiManager from '../../../apis/ApiManager';
 import ScreenWrapper from '../../../utils/screenWrapper';
 
+const formatBudget = (budget: unknown): string => {
+  if (budget === null || budget === undefined || budget === '') return '';
+
+  const numericBudget =
+    typeof budget === 'number'
+      ? budget
+      : Number(String(budget).replace(/,/g, ''));
+
+  return Number.isFinite(numericBudget)
+    ? numericBudget.toLocaleString('en-IN')
+    : String(budget);
+};
+
 const ProjectDetailsScreen = () => {
   const route = useRoute();
   const { project } = route.params || {};
@@ -184,7 +197,9 @@ const ProjectDetailsScreen = () => {
 
           <Text style={styles.budget}>
             Project Budget :{' '}
-            <Text style={{ fontWeight: '600' }}>{project?.budget}</Text>
+            <Text style={{ fontWeight: '600' }}>
+              {formatBudget(project?.budget)}
+            </Text>
           </Text>
 
           <Text

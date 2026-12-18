@@ -132,7 +132,9 @@ const LoginScreen = () => {
                 I agree to the{' '}
                 <Text
                   style={styles.link}
-                  onPress={() => openURL('https://preworks.in/privacy-policy/')}
+                  onPress={() =>
+                    openURL('https://preworks.in/terms-and-conditions')
+                  }
                 >
                   Terms & Conditions
                 </Text>{' '}

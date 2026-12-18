@@ -14,7 +14,12 @@ import Colors from '../../../constants/colors';
 import CheckBox from '@react-native-community/checkbox';
 import { launchImageLibrary } from 'react-native-image-picker';
 import CloseIcon from '../../../assets/svgs/Delete.svg';
-import { pick } from '@react-native-documents/picker';
+import {
+  errorCodes,
+  isErrorWithCode,
+  pick,
+  types,
+} from '@react-native-documents/picker';
 import CustomPopup from '../../../components/Popups/CustomPopup';
 import ApiManager, { IMG_URL } from '../../../apis/ApiManager';
 import { useSelector } from 'react-redux';
@@ -133,7 +138,7 @@ const Projectfile = ({ data, handleChange, loading, isEdit = false }: any) => {
     pickerInFlight.current = true;
     try {
       const res = await pick({
-        type: ['application/pdf'],
+        type: [types.pdf],
         allowMultiSelection: true,
       });
 
@@ -152,7 +157,15 @@ const Projectfile = ({ data, handleChange, loading, isEdit = false }: any) => {
 
       handleChange(key, [...existingFiles, ...files]);
     } catch (err) {
-      console.log(err);
+      if (isErrorWithCode(err) && err.code === errorCodes.OPERATION_CANCELED) {
+        return;
+      }
+
+      console.error('PDF picker error:', err);
+      Alert.alert(
+        'Unable to select PDF',
+        'Please try selecting the file again.',
+      );
     } finally {
       pickerInFlight.current = false;
     }

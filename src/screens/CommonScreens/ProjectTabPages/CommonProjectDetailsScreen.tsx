@@ -44,9 +44,36 @@ import RNFS from 'react-native-fs';
 import { triggerHaptic } from '../../../utils/hapticks';
 import ScreenWrapper from '../../../utils/screenWrapper';
 import RNImmediatePhoneCall from 'react-native-immediate-phone-call';
+import Location from '../../../assets/svgs/LocationIcon.svg';
+import { formatFullAddress } from '../../../utils/address';
 
 const isImageFile = (file: unknown): file is string =>
   typeof file === 'string' && /\.(jpg|png|jpeg)$/i.test(file);
+
+const getImageUrl = (path: string) =>
+  path ? `${IMG_URL.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}` : null;
+
+const getProjectServices = (project: unknown): string[] => {
+  if (!project || typeof project !== 'object') return [];
+
+  const services = (project as Record<string, unknown>).services;
+  let serviceList = services;
+
+  if (typeof services === 'string') {
+    try {
+      serviceList = JSON.parse(services);
+    } catch {
+      serviceList = services.trim() ? [services.trim()] : [];
+    }
+  }
+
+  if (!Array.isArray(serviceList)) return [];
+
+  return serviceList.filter(
+    (service): service is string =>
+      typeof service === 'string' && service.trim().length > 0,
+  );
+};
 
 const CommonProjectDetailsScreen = ({ route }: any) => {
   const { projectId, fromProjectsScreen, appliedStatus } = route.params || {};
@@ -64,7 +91,10 @@ const CommonProjectDetailsScreen = ({ route }: any) => {
     userTypeRed === 'designer';
 
   const [project, setProject] = useState(null);
-  const drawings = Array.isArray(project?.drawing) ? project.drawing : [];
+  const projectServices = getProjectServices(project);
+  const drawings: string[] = Array.isArray(project?.drawing)
+    ? project.drawing
+    : [];
 
   const [loading, setLoading] = useState(false);
   const [enquiryCount, setEnquiryCount] = useState(0);
@@ -82,9 +112,12 @@ const CommonProjectDetailsScreen = ({ route }: any) => {
 
   const [loadingFileIndex, setLoadingFileIndex] = useState(null);
 
-  const projectImages = Array.isArray(project?.image) ? project.image : [];
+  const projectImages: string[] = Array.isArray(project?.image)
+    ? project.image
+    : [];
   const imageDrawings = drawings.filter(isImageFile);
-  const images = projectImages.length > 0 ? projectImages : [null];
+  const images: Array<string | null> =
+    projectImages.length > 0 ? projectImages : [null];
   console.log('project.image 👉', project?.image);
   const imageCount = images.length;
 
@@ -131,10 +164,10 @@ const CommonProjectDetailsScreen = ({ route }: any) => {
     }
   };
   const siteImageUrls = projectImages.map(img => ({
-    uri: `${IMG_URL}/${img}`,
+    uri: getImageUrl(img),
   }));
   const drawingImageUrls = imageDrawings.map(img => ({
-    uri: `${IMG_URL}/${img}`,
+    uri: getImageUrl(img),
   }));
 
   useEffect(() => {
@@ -176,12 +209,12 @@ const CommonProjectDetailsScreen = ({ route }: any) => {
       return;
     }
 
-    const fileUrl = `${IMG_URL}/${file}`;
+    const fileUrl = getImageUrl(file);
 
     // IMAGE
     if (isImageFile(file)) {
       const imageIndex = imageDrawings.findIndex(
-        drawing => `${IMG_URL}/${drawing}` === fileUrl,
+        drawing => getImageUrl(drawing) === fileUrl,
       );
 
       if (imageIndex !== -1) {
@@ -305,15 +338,6 @@ const CommonProjectDetailsScreen = ({ route }: any) => {
     ? new Date(project.quoteLastDate).getTime() < new Date().getTime()
     : false;
 
-  console.log('QUOTATION DEBUG 👉', {
-    projectId,
-    quoteLastDate: project?.quoteLastDate,
-    appliedStatus,
-    fromProjectsScreen,
-    isProfessional,
-    isQuoteExpired,
-  });
-
   const showQuotationButton =
     isProfessional && !isQuoteExpired && (!appliedStatus || fromProjectsScreen);
 
@@ -330,13 +354,7 @@ const CommonProjectDetailsScreen = ({ route }: any) => {
               <Image
                 source={
                   images.length > 0 && !imgError
-                    ? {
-                        uri: `${IMG_URL}${
-                          images?.[0]?.startsWith('/')
-                            ? images[0]
-                            : '/' + (images?.[0] || '')
-                        }`,
-                      }
+                    ? { uri: getImageUrl(images[0]) }
                     : require('../../../assets/images/NoImg1.jpeg')
                 }
                 style={styles.banner}
@@ -366,11 +384,7 @@ const CommonProjectDetailsScreen = ({ route }: any) => {
                   <Image
                     source={
                       item && !imgError
-                        ? {
-                            uri: `${IMG_URL}${
-                              item.startsWith('/') ? item : '/' + item
-                            }`,
-                          }
+                        ? { uri: getImageUrl(item) }
                         : require('../../../assets/images/NoImg1.jpeg')
                     }
                     style={styles.banner}
@@ -421,13 +435,17 @@ const CommonProjectDetailsScreen = ({ route }: any) => {
         {/* Image Thumbnails */}
         {imageCount > 1 && (
           <View style={styles.thumbnailContainer}>
+            {/* <View
+              pointerEvents="none"
+              style={styles.thumbnailBackdrop}
+            /> */}
             <View style={styles.thumbnailContainer2}>
               {images.slice(0, 3).map((img, index) => (
                 <TouchableOpacity key={index} onPress={() => openViewer(index)}>
                   <Image
                     source={
                       img
-                        ? { uri: `${IMG_URL}/${img}` }
+                        ? { uri: getImageUrl(img) }
                         : require('../../../assets/images/NoImg1.jpeg')
                     }
                     style={styles.thumbnail}
@@ -436,9 +454,23 @@ const CommonProjectDetailsScreen = ({ route }: any) => {
               ))}
 
               {imageCount > 3 && (
-                <View style={styles.moreThumb}>
-                  <Text style={styles.moreText}>{imageCount - 3}+</Text>
-                </View>
+                <TouchableOpacity
+                  style={styles.moreThumb}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View all ${imageCount} project photos`}
+                  onPress={() => openViewer(0)}
+                >
+                  <ImageBackground
+                    source={
+                      images[3]
+                        ? { uri: getImageUrl(images[3]) }
+                        : require('../../../assets/images/NoImg1.jpeg')
+                    }
+                    style={StyleSheet.absoluteFill}
+                    imageStyle={styles.moreThumbImage}
+                  />
+                  <Text style={styles.moreText}>{imageCount}+</Text>
+                </TouchableOpacity>
               )}
             </View>
           </View>
@@ -446,6 +478,18 @@ const CommonProjectDetailsScreen = ({ route }: any) => {
 
         {/* Details Card */}
         <View style={styles.detailsCard}>
+          <Text style={styles.title}>{project?.projectName}</Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+
+              gap: 4,
+            }}
+          >
+            <Location width={20} height={17} />
+            <Text style={styles.location}>{formatFullAddress(project)}</Text>
+          </View>
           <View>
             <View style={styles.row}>
               {/* LEFT SIDE */}
@@ -480,15 +524,34 @@ const CommonProjectDetailsScreen = ({ route }: any) => {
 
               <View style={{ marginLeft: 10, margin: 10 }}>
                 <Text style={styles.sectionTitle}>Full Plot Address</Text>
-                <Text style={styles.valueText}>
-                  {project?.pinCode
-                    ? project.pinCode
-                    : `${project?.plotAddress}, ${project?.city}`}
+                <Text
+                  style={[
+                    styles.valueText,
+                    { maxWidth: WIDTH(70), flexShrink: 1 },
+                  ]}
+                >
+                  {formatFullAddress(project)}
                 </Text>
               </View>
             </View>
           </View>
           <View style={styles.dashedDivider} />
+
+          {isCustomer && projectServices.length > 0 && (
+            <>
+              <View style={styles.servicesSection}>
+                <Text style={styles.heading}>Services Customer Need</Text>
+                <View style={styles.servicesList}>
+                  {projectServices.map((service, index) => (
+                    <View key={`${service}-${index}`} style={styles.serviceTag}>
+                      <Text style={styles.serviceText}>{service}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+              <View style={styles.dashedDivider} />
+            </>
+          )}
 
           <View style={styles.projectDetailSection}>
             <Text style={styles.heading}>Project Detail</Text>
@@ -714,47 +777,67 @@ const styles = StyleSheet.create({
   thumbnailContainer: {
     flexDirection: 'row',
     marginTop: -25,
+    marginBottom: 0,
     paddingHorizontal: WIDTH(4),
     justifyContent: 'center',
+    zIndex: 2,
+    elevation: 6,
+  },
+
+  thumbnailBackdrop: {
+    position: 'absolute',
+    top: -53,
+    alignSelf: 'center',
+    width: '92%',
+    height: 78,
+    borderRadius: 22,
+    backgroundColor: 'rgba(225, 238, 181, 0.62)',
   },
 
   thumbnailContainer2: {
     flexDirection: 'row',
-    padding: WIDTH(2),
-    paddingHorizontal: WIDTH(5),
-    backgroundColor: 'rgba(210, 202, 202, 0.85)',
+    alignItems: 'center',
+    padding: 8,
+    width: '92%',
+    backgroundColor: 'rgba(240, 240, 240, 0.9)',
     justifyContent: 'center',
-    borderRadius: 15,
-
-    shadowColor: '#000',
-    shadowOffset: {
-      width: -4,
-      height: 4,
-    },
-    shadowOpacity: 0.08,
-
-    elevation: 6,
+    borderRadius: 20,
+    // shadowColor: '#000',
+    // shadowOffset: {
+    //   width: 0,
+    //   height: 3,
+    // },
+    // shadowOpacity: 0.1,
+    // shadowRadius: 5,
+    // elevation: 1,
   },
 
   thumbnail: {
     width: 60,
     height: 60,
-    borderRadius: 10,
-    marginRight: 8,
+    borderRadius: 9,
+    marginHorizontal: 6,
   },
 
   moreThumb: {
     width: 60,
     height: 60,
-    borderRadius: 10,
+    borderRadius: 9,
+    marginHorizontal: 6,
     backgroundColor: '#00000070',
     justifyContent: 'center',
     alignItems: 'center',
+    overflow: 'hidden',
+  },
+
+  moreThumbImage: {
+    borderRadius: 10,
+    opacity: 0.65,
   },
 
   moreText: {
     color: '#fff',
-    fontSize: 16,
+    fontSize: 20,
     fontFamily: FONT.POPPINS_SEMIBOLD,
   },
 
@@ -762,8 +845,20 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    marginTop: 15,
     padding: 20,
+  },
+
+  title: {
+    fontSize: 18,
+    fontFamily: FONT.POPPINS_SEMIBOLD,
+    marginBottom: 4,
+  },
+
+  location: {
+    flexShrink: 1,
+    fontSize: 14,
+    fontFamily: FONT.POPPINS_REGULAR,
+    color: '#757575',
   },
 
   sectionTitle: {
@@ -788,10 +883,34 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
 
+  servicesSection: {
+    marginTop: 20,
+  },
+
+  servicesList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+
+  serviceTag: {
+    backgroundColor: '#9FEDA8',
+    borderRadius: 20,
+    marginRight: 8,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+
+  serviceText: {
+    color: '#000',
+    fontSize: 12,
+    fontFamily: FONT.POPPINS_REGULAR,
+  },
+
   heading: {
     fontSize: 16,
     fontFamily: FONT.POPPINS_SEMIBOLD,
-    marginBottom: 15,
+    marginBottom: 5,
   },
 
   rowBetween: {

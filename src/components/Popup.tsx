@@ -17,9 +17,20 @@ import BorderTextInput from './Inputs/BorderTextInput';
 import UploadIcon from '../assets/svgs/UploadIcon.svg';
 import ApiManager from '../apis/ApiManager';
 import { launchImageLibrary } from 'react-native-image-picker';
-import { pick } from '@react-native-documents/picker';
+import {
+  errorCodes,
+  isErrorWithCode,
+  pick,
+  types,
+} from '@react-native-documents/picker';
 import { useNavigation } from '@react-navigation/native';
 import sendNotification from '../utils/sendNotifications';
+
+type QuotationFile = {
+  uri: string;
+  type?: string;
+  name?: string;
+};
 
 const Popup = ({
   title,
@@ -34,7 +45,7 @@ const Popup = ({
 }) => {
   const [quotation, setQuotation] = useState('');
   const [message, setMessage] = useState('');
-  const [quotationFiles, setQuotationFiles] = useState([]);
+  const [quotationFiles, setQuotationFiles] = useState<QuotationFile[]>([]);
   const [loading, setLoading] = useState(false);
   const pickerInFlight = useRef(false);
   const navigation = useNavigation();
@@ -151,13 +162,17 @@ const Popup = ({
             if (response.didCancel || response.errorCode) return;
 
             const files =
-              response.assets
-                ?.filter(item => item?.uri)
-                .map(item => ({
-                  uri: item.uri,
-                  type: item.type,
-                  name: item.fileName,
-                })) || [];
+              response.assets?.flatMap(item =>
+                item?.uri
+                  ? [
+                      {
+                        uri: item.uri,
+                        type: item.type,
+                        name: item.fileName,
+                      },
+                    ]
+                  : [],
+              ) || [];
 
             if (files.length) {
               setQuotationFiles(prev => [...prev, ...files]);
@@ -179,19 +194,27 @@ const Popup = ({
 
     try {
       const res = await pick({
-        type: ['application/pdf'],
+        type: [types.pdf],
         allowMultiSelection: true,
       });
 
       const files = res.map(item => ({
         uri: item.uri,
-        type: item.type,
-        name: item.name,
+        type: item.type || 'application/pdf',
+        name: item.name || 'file.pdf',
       }));
 
       setQuotationFiles(prev => [...prev, ...files]);
     } catch (err) {
-      console.log(err);
+      if (isErrorWithCode(err) && err.code === errorCodes.OPERATION_CANCELED) {
+        return;
+      }
+
+      console.error('PDF picker error:', err);
+      Alert.alert(
+        'Unable to select PDF',
+        'Please try selecting the file again.',
+      );
     } finally {
       pickerInFlight.current = false;
     }

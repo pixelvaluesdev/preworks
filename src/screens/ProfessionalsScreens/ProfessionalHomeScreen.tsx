@@ -279,9 +279,7 @@ const ProfessionalHomeScreen = () => {
       return (
         <ProjectCard
           title={item.projectName}
-          location={`${item?.plotAddress || ''}, ${item?.city || ''}, ${
-            item?.pinCode || ''
-          }`}
+          location={`${item?.city || ''}, ${item?.pinCode || ''}`}
           image={
             item.image && item.image.length > 0
               ? `${IMG_URL}${item?.image?.[0]}`

@@ -77,7 +77,6 @@ const CustomerHomeScreen = () => {
   };
 
   useEffect(() => {
-    console.log(token, 'Tokennnn here');
     if (token) {
       fetchBanners();
     }

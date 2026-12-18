@@ -163,6 +163,7 @@ const CustomerTabNavigator = () => {
       fetchNotifications();
     }
   }, [userId]);
+
   return (
     <Tab.Navigator
       screenOptions={{

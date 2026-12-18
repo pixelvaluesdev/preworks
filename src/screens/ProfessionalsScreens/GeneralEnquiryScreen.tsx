@@ -6,6 +6,9 @@ import {
   Image,
   TouchableOpacity,
   ScrollView,
+  FlatList,
+  ImageBackground,
+  Dimensions,
   ActivityIndicator,
   Alert,
   PermissionsAndroid,
@@ -13,19 +16,19 @@ import {
   Linking,
 } from 'react-native';
 
-import ScreenHeader from '../../components/ScreenHeader';
 import Colors from '../../constants/colors';
 import { FONT } from '../../theme/fonts';
-import { WIDTH } from '../../utils/responsive';
+import { HEIGHT, WIDTH } from '../../utils/responsive';
 import AreaIcon from '../../assets/svgs/Area.svg';
 import CalenderIcon from '../../assets/svgs/Calender.svg';
 import ConstructionIcon from '../../assets/svgs/Construction.svg';
-import PhoneIcon from '../../assets/svgs/Phone.svg';
 import StairsIcon from '../../assets/svgs/Stairs.svg';
 import Phone2Icon from '../../assets/svgs/Phone2.svg';
 import Popup from '../../components/Popup';
 import Location from '../../assets/svgs/LocationIcon.svg';
-import { useRoute } from '@react-navigation/native';
+import GreyMobile from '../../assets/svgs/greyMobile.svg';
+import GreyAdress from '../../assets/svgs/GreyAdress.svg';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSelector } from 'react-redux';
 import ApiManager, { IMG_URL } from '../../apis/ApiManager';
 import ImageViewing from 'react-native-image-viewing';
@@ -33,9 +36,15 @@ import { triggerHaptic } from '../../utils/hapticks';
 import ScreenWrapper from '../../utils/screenWrapper';
 import FloorArea from '../../assets/svgs/FloorArea.svg';
 import RNImmediatePhoneCall from 'react-native-immediate-phone-call';
+import BackArrow from '../../assets/svgs/LeftArrow.svg';
+import { formatFullAddress } from '../../utils/address';
+
+const getImageUrl = (path: string) =>
+  `${IMG_URL.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
 
 const GeneralEnquiryScreen = () => {
   const route = useRoute();
+  const navigation = useNavigation();
   const { projectId, fromProjectsScreen, interestedStatus } =
     route.params || {};
   const token = useSelector(state => state.auth.userToken);
@@ -48,6 +57,7 @@ const GeneralEnquiryScreen = () => {
   const [viewerVisible, setViewerVisible] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [imgError, setImgError] = useState(false);
+  const screenWidth = Dimensions.get('window').width;
 
   const isQuoteExpired = project?.quoteLastDate
     ? new Date(project.quoteLastDate).getTime() < new Date().getTime()
@@ -58,10 +68,20 @@ const GeneralEnquiryScreen = () => {
 
   console.log();
 
-  const imageUrls =
-    (Array.isArray(project?.image) ? project.image : []).map(img => ({
-      uri: `${IMG_URL}${img}`,
-    })) || [];
+  const projectImages: string[] = Array.isArray(project?.image)
+    ? project.image
+    : [];
+  const galleryImages: Array<string | null> =
+    projectImages.length > 0 ? projectImages : [null];
+  const imageUrls = projectImages.map((img: string) => ({
+    uri: getImageUrl(img),
+  }));
+  const openViewer = (index: number) => {
+    if (imageUrls.length === 0) return;
+
+    setCurrentIndex(index);
+    setViewerVisible(true);
+  };
 
   const requestCallPermission = async () => {
     if (Platform.OS !== 'android') return true;
@@ -195,8 +215,8 @@ const GeneralEnquiryScreen = () => {
   const DetailRow = ({ label, value, icon }: any) => {
     return (
       <View style={styles.detailRow}>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <View>{icon}</View>
+        <View style={styles.detailRowLabel}>
+          {icon}
           <Text style={styles.detailLabel}>{label}</Text>
         </View>
         <Text style={styles.detailValue}>{value}</Text>
@@ -212,136 +232,209 @@ const GeneralEnquiryScreen = () => {
     );
   }
   return (
-    <ScreenWrapper>
+    <ScreenWrapper style={styles.container}>
       <ScrollView style={styles.container}>
-        <ScreenHeader title="General Enquiry" showBack />
-        {/* Image */}
-        <TouchableOpacity
-          onPress={() => {
-            setCurrentIndex(0);
-            setViewerVisible(true);
-          }}
-        >
-          <Image
-            source={
-              project?.image && project.image.length > 0 && !imgError
-                ? { uri: `${IMG_URL}${project.image[0]}` }
-                : require('../../assets/images/NoImg1.jpeg')
-            }
-            style={styles.image}
-            onError={() => setImgError(true)}
-          />
-        </TouchableOpacity>
-        {/* Title */}
-        <Text style={styles.title}>{project?.projectName}</Text>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            marginLeft: WIDTH(4),
-            gap: 4,
-          }}
-        >
-          <Location width={20} height={17} />
-          <Text style={styles.location}>{project?.plotAddress}</Text>
-        </View>
-        {/* Services */}
-        <Text style={styles.sectionTitle}>services customer need</Text>
-        {/* from api services are not comming */}
-        <View style={styles.tagRow}>
-          {(Array.isArray(project?.services) ? project.services : []).map(
-            (item, index) => (
-              <View key={index} style={styles.tag}>
-                <Text style={styles.tagText}>{item}</Text>
-              </View>
-            ),
+        <View style={styles.hero}>
+          {galleryImages.length === 1 ? (
+            <TouchableOpacity onPress={() => openViewer(0)}>
+              <Image
+                source={
+                  galleryImages[0] && !imgError
+                    ? { uri: getImageUrl(galleryImages[0]) }
+                    : require('../../assets/images/NoImg1.jpeg')
+                }
+                style={styles.image}
+                resizeMode="cover"
+                onError={() => setImgError(true)}
+              />
+            </TouchableOpacity>
+          ) : (
+            <FlatList
+              data={galleryImages}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(_, index) => index.toString()}
+              getItemLayout={(_, index) => ({
+                length: screenWidth,
+                offset: screenWidth * index,
+                index,
+              })}
+              renderItem={({ item, index }) => (
+                <TouchableOpacity onPress={() => openViewer(index)}>
+                  <Image
+                    source={
+                      item && !imgError
+                        ? { uri: getImageUrl(item) }
+                        : require('../../assets/images/NoImg1.jpeg')
+                    }
+                    style={[styles.image, { width: screenWidth }]}
+                    resizeMode="cover"
+                    onError={() => setImgError(true)}
+                  />
+                </TouchableOpacity>
+              )}
+            />
           )}
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={() => {
+              if (navigation.canGoBack()) navigation.goBack();
+            }}
+          >
+            <BackArrow width={25} height={25} />
+          </TouchableOpacity>
         </View>
-        {/* Details */}
-        <Text style={styles.sectionTitle}>Project Detail</Text>
-        <DetailRow
-          icon={<AreaIcon />}
-          label="Plot Size"
-          value={`${project?.floorArea} sq.ft`}
-        />
-        <View style={styles.dashedDivider} />
-        <DetailRow
-          icon={<StairsIcon />}
-          label="No Of Floors"
-          value={project?.noOfFloors}
-        />
-        <View style={styles.dashedDivider} />
-        {/* Floor Area */}
-        <DetailRow
-          icon={<FloorArea height={25} width={25} />}
-          label="Floor Area"
-          value={`${project?.floorArea ?? 'N/A'} sq.ft`}
-        />
-        <View style={styles.dashedDivider} />
-        <DetailRow
-          icon={<CalenderIcon />}
-          label="Quote Last Date"
-          value={
-            project?.quoteLastDate
-              ? new Date(project.quoteLastDate).toDateString()
-              : 'N/A'
-          }
-        />
-        <View style={styles.dashedDivider} />
-        <DetailRow
-          icon={<ConstructionIcon />}
-          label="Type Of Quote"
-          value={project?.typeOfQuote}
-        />
-        <View style={styles.dashedDivider} />
-        {/* Budget / Price Range */}
-        <DetailRow
-          icon={<ConstructionIcon />}
-          label="Budget"
-          value={getPriceLabel(project?.priceRange)}
-        />
-        <View style={styles.dashedDivider} />
-        {/* Call */}
-        <View style={styles.callRow}>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <View style={{ justifyContent: 'center' }}>
-              <PhoneIcon />
+        {galleryImages.length > 1 && (
+          <View style={styles.thumbnailContainer}>
+            {/* <View
+              pointerEvents="none"
+              style={styles.thumbnailBackdrop}
+            /> */}
+            <View style={styles.thumbnailList}>
+              {galleryImages.slice(0, 3).map((image, index) => (
+                <TouchableOpacity key={index} onPress={() => openViewer(index)}>
+                  <Image
+                    source={
+                      image
+                        ? { uri: getImageUrl(image) }
+                        : require('../../assets/images/NoImg1.jpeg')
+                    }
+                    style={styles.thumbnail}
+                  />
+                </TouchableOpacity>
+              ))}
+              {galleryImages.length > 3 && (
+                <TouchableOpacity
+                  style={styles.moreThumbnail}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View all ${galleryImages.length} project photos`}
+                  onPress={() => openViewer(0)}
+                >
+                  <ImageBackground
+                    source={
+                      galleryImages[3]
+                        ? { uri: getImageUrl(galleryImages[3]) }
+                        : require('../../assets/images/NoImg1.jpeg')
+                    }
+                    style={StyleSheet.absoluteFill}
+                    imageStyle={styles.moreThumbnailImage}
+                  />
+                  <Text style={styles.moreText}>{galleryImages.length}+</Text>
+                </TouchableOpacity>
+              )}
             </View>
+          </View>
+        )}
+        <View style={styles.detailsCard}>
+          {/* Title */}
+          <Text style={styles.title}>{project?.projectName}</Text>
+          <View style={styles.locationRow}>
+            <Location width={20} height={17} />
+            <Text style={styles.location}>{formatFullAddress(project)}</Text>
+          </View>
 
-            <View>
-              <Text
-                style={{
-                  fontSize: 14,
-                  fontFamily: FONT.POPPINS_MEDIUM,
-                  fontWeight: '400',
-                }}
-              >
-                Mobile Number
-              </Text>
-              <Text style={styles.mobile}>
-                {project?.userId?.phone || 'Hidden'}
+          <View style={styles.contactRow}>
+            <View style={styles.contactInfo}>
+              <GreyMobile width={25} height={25} />
+              <View style={styles.contactText}>
+                <Text style={styles.sectionTitle}>Mobile Number</Text>
+                <Text style={styles.mobile}>
+                  {project?.userId?.phone || 'Hidden'}
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity style={styles.callBtn} onPress={handleCall}>
+              <View style={styles.callButtonContent}>
+                <Phone2Icon />
+                <Text style={styles.callText}>Call</Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.dashedDivider} />
+
+          <View style={styles.addressRow}>
+            <GreyAdress width={25} height={25} />
+            <View style={styles.addressText}>
+              <Text style={styles.sectionTitle}>Full Plot Address</Text>
+              <Text style={styles.addressValue}>
+                {formatFullAddress(project) || 'N/A'}
               </Text>
             </View>
           </View>
 
-          <TouchableOpacity style={styles.callBtn} onPress={handleCall}>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              <Phone2Icon />
+          <View style={styles.dashedDivider} />
 
-              <Text style={styles.callText}>Call</Text>
-            </View>
-          </TouchableOpacity>
+          {/* Services */}
+          <Text style={styles.servicesTitle}>Services Customer Need</Text>
+          {/* from api services are not comming */}
+          <View style={styles.tagRow}>
+            {(Array.isArray(project?.services) ? project.services : []).map(
+              (item, index) => (
+                <View key={index} style={styles.tag}>
+                  <Text style={styles.tagText}>{item}</Text>
+                </View>
+              ),
+            )}
+          </View>
+          {/* Details */}
+          <Text style={styles.heading}>Project Detail</Text>
+          <DetailRow
+            icon={<AreaIcon />}
+            label="Plot Size"
+            value={
+              project?.plotSize !== undefined && project?.plotSize !== null
+                ? `${project.plotSize} sq.ft`
+                : 'N/A'
+            }
+          />
+          <View style={styles.dashedDivider} />
+          <DetailRow
+            icon={<FloorArea height={25} width={25} />}
+            label="Floor Area"
+            value={`${project?.floorArea ?? 'N/A'} sq.ft`}
+          />
+          <View style={styles.dashedDivider} />
+          <DetailRow
+            icon={<StairsIcon />}
+            label="No Of Floors"
+            value={project?.noOfFloors || 'N/A'}
+          />
+          <View style={styles.dashedDivider} />
+          <DetailRow
+            icon={<CalenderIcon />}
+            label="Quote Last Date"
+            value={
+              project?.quoteLastDate
+                ? new Date(project.quoteLastDate).toDateString()
+                : 'N/A'
+            }
+          />
+          <View style={styles.dashedDivider} />
+          <DetailRow
+            icon={<ConstructionIcon />}
+            label="Type Of Quote"
+            value={project?.typeOfQuote || 'N/A'}
+          />
+          <View style={styles.dashedDivider} />
+          {/* Budget / Price Range */}
+          <DetailRow
+            icon={<ConstructionIcon />}
+            label="Price Range"
+            value={getPriceLabel(project?.priceRange)}
+          />
+          <View style={styles.dashedDivider} />
+          {/* Interested Button */}
+          {showInterestButton && (
+            <TouchableOpacity
+              style={styles.interestedBtn}
+              onPress={() => setShowPopup(true)}
+            >
+              <Text style={styles.interestedText}>I'm Interested</Text>
+            </TouchableOpacity>
+          )}
         </View>
-        <View style={styles.dashedDivider} />
-        {/* Interested Button */}
-        {showInterestButton && (
-          <TouchableOpacity
-            style={styles.interestedBtn}
-            onPress={() => setShowPopup(true)}
-          >
-            <Text style={styles.interestedText}>I'm Interested</Text>
-          </TouchableOpacity>
-        )}
         <Popup
           title={'Show Your Interest'}
           visible={showPopup}
@@ -371,39 +464,136 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
 
+  hero: {
+    position: 'relative',
+  },
+
   image: {
-    width: '92%',
-    height: 180,
+    width: Dimensions.get('window').width,
+    height: HEIGHT(35),
+  },
+
+  backBtn: {
+    position: 'absolute',
+    top: 40,
+    left: 20,
+    backgroundColor: 'rgba(222, 221, 221, 0.88)',
+    padding: 8,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    zIndex: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  thumbnailContainer: {
+    flexDirection: 'row',
+    marginTop: -25,
+    marginBottom: 0,
+    paddingHorizontal: WIDTH(4),
+    justifyContent: 'center',
+    zIndex: 2,
+    elevation: 6,
+  },
+
+  thumbnailBackdrop: {
+    position: 'absolute',
+    top: -53,
     alignSelf: 'center',
-    borderRadius: 12,
+    width: '92%',
+    height: 78,
+    borderRadius: 22,
+    backgroundColor: 'rgba(225, 238, 181, 0.62)',
+  },
+
+  thumbnailList: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 8,
+    width: '92%',
+    backgroundColor: 'rgba(240, 240, 240, 0.9)',
+    justifyContent: 'center',
+    borderRadius: 20,
+    // shadowColor: '#000',
+    // shadowOffset: { width: 0, height: 2 },
+    // shadowOpacity: 0.12,
+    // shadowRadius: 5,
+    // elevation: 5,
+  },
+
+  thumbnail: {
+    width: 60,
+    height: 60,
+    borderRadius: 9,
+    marginHorizontal: 6,
+  },
+
+  moreThumbnail: {
+    width: 60,
+    height: 60,
+    borderRadius: 9,
+    marginHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#00000070',
+    overflow: 'hidden',
+  },
+
+  moreThumbnailImage: {
+    borderRadius: 9,
+    opacity: 0.65,
+  },
+
+  moreText: {
+    color: '#fff',
+    fontSize: 20,
+    fontFamily: FONT.POPPINS_SEMIBOLD,
+  },
+
+  detailsCard: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
   },
 
   title: {
-    marginTop: 10,
-    marginLeft: WIDTH(4),
-    fontSize: 16,
+    fontSize: 18,
     fontFamily: FONT.POPPINS_SEMIBOLD,
-    fontWeight: '600',
+    marginBottom: 4,
   },
 
   location: {
+    flex: 1,
+    flexShrink: 1,
     fontFamily: FONT.POPPINS_REGULAR,
-    fontSize: 16,
-    fontWeight: '400',
+    fontSize: 14,
+    color: '#757575',
+  },
+
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
   },
 
   sectionTitle: {
+    fontSize: 14,
+    color: 'black',
+    fontFamily: FONT.POPPINS_REGULAR,
+  },
+
+  servicesTitle: {
+    fontSize: 14,
+    color: 'black',
+    fontFamily: FONT.POPPINS_REGULAR,
     marginTop: 18,
-    marginLeft: WIDTH(4),
-    fontSize: 16,
-    fontFamily: FONT.POPPINS_MEDIUM,
-    fontWeight: '400',
   },
 
   tagRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginLeft: WIDTH(2),
     marginTop: 10,
   },
 
@@ -427,28 +617,80 @@ const styles = StyleSheet.create({
   detailRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginHorizontal: WIDTH(4),
-    marginTop: 14,
-    paddingBottom: 8,
-    marginBottom: 8,
+    alignItems: 'center',
+    paddingVertical: 18,
+    marginHorizontal: 4,
+  },
+
+  detailRowLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flexShrink: 1,
   },
 
   detailLabel: {
     color: 'grey',
     fontSize: 16,
     fontFamily: FONT.POPPINS_REGULAR,
+    flexShrink: 1,
   },
 
   detailValue: {
     fontFamily: FONT.POPPINS_MEDIUM,
+    fontSize: 16,
+    textAlign: 'right',
+    flexShrink: 1,
+    marginLeft: 8,
   },
 
-  callRow: {
+  heading: {
+    fontSize: 16,
+    fontFamily: FONT.POPPINS_SEMIBOLD,
+    marginTop: 20,
+    marginBottom: 5,
+  },
+
+  contactRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginHorizontal: WIDTH(4),
-    marginTop: 20,
     alignItems: 'center',
+    paddingVertical: 14,
+  },
+
+  contactInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+
+  contactText: {
+    marginLeft: 10,
+  },
+
+  callButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+
+  addressRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: 14,
+  },
+
+  addressText: {
+    marginLeft: 10,
+    flex: 1,
+  },
+
+  addressValue: {
+    color: 'grey',
+    fontSize: 16,
+    fontFamily: FONT.POPPINS_MEDIUM,
+    flexShrink: 1,
+    marginTop: 4,
   },
 
   mobile: {
@@ -460,9 +702,9 @@ const styles = StyleSheet.create({
 
   callBtn: {
     backgroundColor: Colors.primary,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 10,
   },
 
   callText: {
@@ -474,8 +716,7 @@ const styles = StyleSheet.create({
 
   interestedBtn: {
     backgroundColor: Colors.primary,
-    marginHorizontal: WIDTH(4),
-    margin: 20,
+    marginTop: 20,
     paddingVertical: 14,
     borderRadius: 10,
     alignItems: 'center',
@@ -489,7 +730,5 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderStyle: 'dashed',
     borderColor: '#ccc',
-    marginHorizontal: 10,
-    marginTop: 2,
   },
 });
